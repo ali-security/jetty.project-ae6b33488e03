@@ -18,6 +18,8 @@ import java.nio.ByteBuffer;
 import org.eclipse.jetty.util.BufferUtil;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -373,5 +375,30 @@ public class HttpGeneratorClientTest
         assertThat(out, Matchers.containsString("\r\n\r\nHello World. The quick brown fox jumped over the lazy dog."));
 
         assertEquals(58, gen.getContentPrepared());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"localhost:8080", "127.0.0.1:8080", "[::1]:8080"})
+    public void testCONNECTRequestLine(String authority) throws Exception
+    {
+        HttpFields.Mutable fields = HttpFields.build();
+        fields.add("Host", authority);
+
+        // The CONNECT request-target is parsed as an authority.
+        MetaData.Request info = new MetaData.Request("CONNECT", HttpURI.from("CONNECT", authority), HttpVersion.HTTP_1_1, fields, -1);
+        assertThat(generateRequestHeader(info), Matchers.startsWith("CONNECT " + authority + " HTTP/1.1\r\n"));
+
+        // The CONNECT request-target is parsed without the method.
+        info = new MetaData.Request("CONNECT", HttpURI.from(authority), HttpVersion.HTTP_1_1, fields, -1);
+        assertThat(generateRequestHeader(info), Matchers.startsWith("CONNECT " + authority + " HTTP/1.1\r\n"));
+    }
+
+    private static String generateRequestHeader(MetaData.Request info) throws Exception
+    {
+        ByteBuffer header = BufferUtil.allocate(2048);
+        HttpGenerator gen = new HttpGenerator();
+        HttpGenerator.Result result = gen.generateRequest(info, header, null, null, true);
+        assertEquals(HttpGenerator.Result.FLUSH, result);
+        return BufferUtil.toString(header);
     }
 }

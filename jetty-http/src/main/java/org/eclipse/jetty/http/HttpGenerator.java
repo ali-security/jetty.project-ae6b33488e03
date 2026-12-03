@@ -519,7 +519,8 @@ public class HttpGenerator
     {
         header.put(StringUtil.getBytes(request.getMethod()));
         header.put((byte)' ');
-        header.put(StringUtil.getBytes(request.getURIString()));
+        HttpURI uri = request.getURI();
+        header.put(HttpMethod.CONNECT.is(request.getMethod()) && uri != null && uri.hasAuthority() ? StringUtil.getBytes(uri.getAuthority()) : StringUtil.getBytes(request.getURIString()));
         header.put((byte)' ');
         header.put(request.getHttpVersion().toBytes());
         header.put(HttpTokens.CRLF);
